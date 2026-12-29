@@ -1,4 +1,4 @@
-# LMS на Django REST Framework
+# lms на Django REST Framework
 
 Бэкенд платформы онлайн-обучения: курсы и уроки, ответы в JSON.
 
