@@ -26,8 +26,25 @@ python manage.py runserver
 | GET, PUT, PATCH, DELETE | `/api/courses/{id}/` | один курс |
 | GET, POST | `/api/lessons/` | список уроков, создание |
 | GET, PUT, PATCH, DELETE | `/api/lessons/{id}/` | один урок |
+| GET | `/api/payments/` | список платежей, сортировка и фильтры |
 
 Слэш в конце URL обязателен. Админка: `/admin/`.
+
+Курс в ответе содержит `lessons_count` (количество уроков) и `lessons` (уроки курса).
+
+### Платежи: `/api/payments/`
+
+- `?ordering=payment_date` — по возрастанию даты, `?ordering=-payment_date` — по убыванию (по умолчанию от новых к старым).
+- `?paid_course=<id>` — фильтр по курсу.
+- `?paid_lesson=<id>` — фильтр по уроку.
+- `?payment_method=cash` или `transfer` — фильтр по способу оплаты.
+- Фильтры можно комбинировать: `?paid_course=1&payment_method=transfer&ordering=-payment_date`.
+
+Загрузка тестовых данных (пользователи, курсы, уроки и платежи):
+
+```bash
+python manage.py loaddata payments
+```
 
 ## Проверка в Postman
 
@@ -40,6 +57,7 @@ python manage.py runserver
 ## Как устроено
 
 - `users`: пользователь на `AbstractBaseUser` + `PermissionsMixin`, вход по email, поля `username` нет.
+  Модель `Payment`: пользователь, дата оплаты, оплаченный курс или урок (ссылки на `materials`), сумма и способ оплаты.
 - `materials`: модели `Course` и `Lesson`. Один курс содержит много уроков (`ForeignKey` в `Lesson`).
   При удалении курса удаляются и его уроки.
 - Курс сделан на `ModelViewSet`, урок на `ListCreateAPIView` и `RetrieveUpdateDestroyAPIView`.

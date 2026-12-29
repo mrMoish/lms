@@ -1,0 +1,402 @@
+diff -ruN lms_orig/README.md lms_out/README.md
+--- lms_orig/README.md	2026-12-29 23:49:33.649134761 +0000
++++ lms_out/README.md	2026-12-29 23:50:08.902336312 +0000
+@@ -26,9 +26,26 @@
+ | GET, PUT, PATCH, DELETE | `/api/courses/{id}/` | один курс |
+ | GET, POST | `/api/lessons/` | список уроков, создание |
+ | GET, PUT, PATCH, DELETE | `/api/lessons/{id}/` | один урок |
++| GET | `/api/payments/` | список платежей, сортировка и фильтры |
+ 
+ Слэш в конце URL обязателен. Админка: `/admin/`.
+ 
++Курс в ответе содержит `lessons_count` (количество уроков) и `lessons` (уроки курса).
++
++### Платежи: `/api/payments/`
++
++- `?ordering=payment_date` — по возрастанию даты, `?ordering=-payment_date` — по убыванию (по умолчанию от новых к старым).
++- `?paid_course=<id>` — фильтр по курсу.
++- `?paid_lesson=<id>` — фильтр по уроку.
++- `?payment_method=cash` или `transfer` — фильтр по способу оплаты.
++- Фильтры можно комбинировать: `?paid_course=1&payment_method=transfer&ordering=-payment_date`.
++
++Загрузка тестовых данных (пользователи, курсы, уроки и платежи):
++
++```bash
++python manage.py loaddata payments
++```
++
+ ## Проверка в Postman
+ 
+ 1. Запустите сервер.
+@@ -40,6 +57,7 @@
+ ## Как устроено
+ 
+ - `users`: пользователь на `AbstractBaseUser` + `PermissionsMixin`, вход по email, поля `username` нет.
++  Модель `Payment`: пользователь, дата оплаты, оплаченный курс или урок (ссылки на `materials`), сумма и способ оплаты.
+ - `materials`: модели `Course` и `Lesson`. Один курс содержит много уроков (`ForeignKey` в `Lesson`).
+   При удалении курса удаляются и его уроки.
+ - Курс сделан на `ModelViewSet`, урок на `ListCreateAPIView` и `RetrieveUpdateDestroyAPIView`.
+diff -ruN lms_orig/config/settings.py lms_out/config/settings.py
+--- lms_orig/config/settings.py	2026-12-29 23:49:33.649089052 +0000
++++ lms_out/config/settings.py	2026-12-29 23:50:08.902309237 +0000
+@@ -23,6 +23,7 @@
+     "django.contrib.messages",
+     "django.contrib.staticfiles",
+     "rest_framework",
++    "django_filters",
+     "users",
+     "materials",
+ ]
+@@ -103,4 +104,8 @@
+ # По заданию на этом этапе доступ к API не ограничиваем
+ REST_FRAMEWORK = {
+     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
++    "DEFAULT_FILTER_BACKENDS": [
++        "django_filters.rest_framework.DjangoFilterBackend",
++        "rest_framework.filters.OrderingFilter",
++    ],
+ }
+diff -ruN lms_orig/config/urls.py lms_out/config/urls.py
+--- lms_orig/config/urls.py	2026-12-29 23:49:33.649116433 +0000
++++ lms_out/config/urls.py	2026-12-29 23:50:08.902323875 +0000
+@@ -7,4 +7,5 @@
+     path("admin/", admin.site.urls),
+     path("api-auth/", include("rest_framework.urls")),
+     path("api/", include("materials.urls", namespace="materials")),
++    path("api/", include("users.urls", namespace="users")),
+ ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+diff -ruN lms_orig/materials/serializers.py lms_out/materials/serializers.py
+--- lms_orig/materials/serializers.py	2026-12-29 23:49:33.648777800 +0000
++++ lms_out/materials/serializers.py	2026-12-29 23:50:08.902075540 +0000
+@@ -3,13 +3,19 @@
+ from materials.models import Course, Lesson
+ 
+ 
+-class CourseSerializer(serializers.ModelSerializer):
++class LessonSerializer(serializers.ModelSerializer):
+     class Meta:
+-        model = Course
++        model = Lesson
+         fields = "__all__"
+ 
+ 
+-class LessonSerializer(serializers.ModelSerializer):
++class CourseSerializer(serializers.ModelSerializer):
++    lessons_count = serializers.SerializerMethodField()
++    lessons = LessonSerializer(many=True, read_only=True)
++
++    def get_lessons_count(self, obj):
++        return obj.lessons.count()
++
+     class Meta:
+-        model = Lesson
+-        fields = "__all__"
++        model = Course
++        fields = ("id", "title", "preview", "description", "lessons_count", "lessons")
+diff -ruN lms_orig/requirements.txt lms_out/requirements.txt
+--- lms_orig/requirements.txt	2026-12-29 23:49:33.648935205 +0000
++++ lms_out/requirements.txt	2026-12-29 23:50:08.902155531 +0000
+@@ -1,5 +1,6 @@
+ Django>=5.2,<6.0
+ djangorestframework>=3.16
++django-filter>=25.1
+ Pillow>=11.0
+ python-dotenv>=1.0
+ psycopg2-binary>=2.9
+diff -ruN lms_orig/users/filters.py lms_out/users/filters.py
+--- lms_orig/users/filters.py	1970-01-01 00:00:00.000000000 +0000
++++ lms_out/users/filters.py	2026-12-29 23:50:08.902248272 +0000
+@@ -0,0 +1,13 @@
++from django_filters import rest_framework as filters
++
++from users.models import Payment
++
++
++class PaymentFilter(filters.FilterSet):
++    class Meta:
++        model = Payment
++        fields = {
++            "paid_course": ["exact"],
++            "paid_lesson": ["exact"],
++            "payment_method": ["exact"],
++        }
+diff -ruN lms_orig/users/fixtures/payments.json lms_out/users/fixtures/payments.json
+--- lms_orig/users/fixtures/payments.json	1970-01-01 00:00:00.000000000 +0000
++++ lms_out/users/fixtures/payments.json	2026-12-29 23:50:08.902284379 +0000
+@@ -0,0 +1,129 @@
++[
++  {
++    "model": "users.user",
++    "pk": 1,
++    "fields": {
++      "password": "!",
++      "last_login": null,
++      "is_superuser": false,
++      "email": "ivan@example.com",
++      "first_name": "Иван",
++      "last_name": "Петров",
++      "is_staff": false,
++      "is_active": true,
++      "date_joined": "2026-11-01T09:00:00Z",
++      "phone": "",
++      "city": "Москва",
++      "avatar": "",
++      "groups": [],
++      "user_permissions": []
++    }
++  },
++  {
++    "model": "users.user",
++    "pk": 2,
++    "fields": {
++      "password": "!",
++      "last_login": null,
++      "is_superuser": false,
++      "email": "maria@example.com",
++      "first_name": "Мария",
++      "last_name": "Смирнова",
++      "is_staff": false,
++      "is_active": true,
++      "date_joined": "2026-11-05T12:30:00Z",
++      "phone": "",
++      "city": "Казань",
++      "avatar": "",
++      "groups": [],
++      "user_permissions": []
++    }
++  },
++  {
++    "model": "materials.course",
++    "pk": 1,
++    "fields": {
++      "title": "Основы Django",
++      "preview": "",
++      "description": "Введение в Django и Django REST Framework."
++    }
++  },
++  {
++    "model": "materials.course",
++    "pk": 2,
++    "fields": {
++      "title": "Python для начинающих",
++      "preview": "",
++      "description": "Первые шаги в программировании на Python."
++    }
++  },
++  {
++    "model": "materials.lesson",
++    "pk": 1,
++    "fields": {
++      "course": 1,
++      "title": "Модели и миграции",
++      "description": "Как описывать таблицы через модели.",
++      "preview": "",
++      "video_url": "https://example.com/video/1"
++    }
++  },
++  {
++    "model": "materials.lesson",
++    "pk": 2,
++    "fields": {
++      "course": 1,
++      "title": "Сериализаторы",
++      "description": "Преобразование моделей в JSON.",
++      "preview": "",
++      "video_url": "https://example.com/video/2"
++    }
++  },
++  {
++    "model": "materials.lesson",
++    "pk": 3,
++    "fields": {
++      "course": 2,
++      "title": "Переменные и типы",
++      "description": "Базовые типы данных в Python.",
++      "preview": "",
++      "video_url": "https://example.com/video/3"
++    }
++  },
++  {
++    "model": "users.payment",
++    "pk": 1,
++    "fields": {
++      "user": 1,
++      "payment_date": "2026-12-01T10:00:00Z",
++      "paid_course": 1,
++      "paid_lesson": null,
++      "amount": "1500.00",
++      "payment_method": "transfer"
++    }
++  },
++  {
++    "model": "users.payment",
++    "pk": 2,
++    "fields": {
++      "user": 2,
++      "payment_date": "2026-12-15T14:30:00Z",
++      "paid_course": null,
++      "paid_lesson": 3,
++      "amount": "300.00",
++      "payment_method": "cash"
++    }
++  },
++  {
++    "model": "users.payment",
++    "pk": 3,
++    "fields": {
++      "user": 1,
++      "payment_date": "2026-12-20T08:15:00Z",
++      "paid_course": null,
++      "paid_lesson": 2,
++      "amount": "250.00",
++      "payment_method": "cash"
++    }
++  }
++]
+diff -ruN lms_orig/users/migrations/0002_payment.py lms_out/users/migrations/0002_payment.py
+--- lms_orig/users/migrations/0002_payment.py	1970-01-01 00:00:00.000000000 +0000
++++ lms_out/users/migrations/0002_payment.py	2026-12-29 23:50:08.902216501 +0000
+@@ -0,0 +1,34 @@
++# Generated by Django 5.2.20 on 2026-12-29 23:49
++
++import django.db.models.deletion
++import django.utils.timezone
++from django.conf import settings
++from django.db import migrations, models
++
++
++class Migration(migrations.Migration):
++
++    dependencies = [
++        ('materials', '0001_initial'),
++        ('users', '0001_initial'),
++    ]
++
++    operations = [
++        migrations.CreateModel(
++            name='Payment',
++            fields=[
++                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('payment_date', models.DateTimeField(default=django.utils.timezone.now, verbose_name='дата оплаты')),
++                ('amount', models.DecimalField(decimal_places=2, max_digits=10, verbose_name='сумма оплаты')),
++                ('payment_method', models.CharField(choices=[('cash', 'Наличные'), ('transfer', 'Перевод на счет')], max_length=20, verbose_name='способ оплаты')),
++                ('paid_course', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='payments', to='materials.course', verbose_name='оплаченный курс')),
++                ('paid_lesson', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='payments', to='materials.lesson', verbose_name='оплаченный урок')),
++                ('user', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='payments', to=settings.AUTH_USER_MODEL, verbose_name='пользователь')),
++            ],
++            options={
++                'verbose_name': 'платеж',
++                'verbose_name_plural': 'платежи',
++                'ordering': ['-payment_date'],
++            },
++        ),
++    ]
+diff -ruN lms_orig/users/models.py lms_out/users/models.py
+--- lms_orig/users/models.py	2026-12-29 23:49:33.649039889 +0000
++++ lms_out/users/models.py	2026-12-29 23:50:08.902241997 +0000
+@@ -1,3 +1,4 @@
++from django.conf import settings
+ from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
+ from django.db import models
+ from django.utils import timezone
+@@ -40,3 +41,52 @@
+ 
+     def get_short_name(self):
+         return self.first_name
++
++
++class Payment(models.Model):
++    """Платеж пользователя за курс или отдельный урок."""
++
++    CASH = "cash"
++    TRANSFER = "transfer"
++    PAYMENT_METHOD_CHOICES = [
++        (CASH, "Наличные"),
++        (TRANSFER, "Перевод на счет"),
++    ]
++
++    user = models.ForeignKey(
++        settings.AUTH_USER_MODEL,
++        on_delete=models.CASCADE,
++        related_name="payments",
++        verbose_name="пользователь",
++    )
++    payment_date = models.DateTimeField("дата оплаты", default=timezone.now)
++    paid_course = models.ForeignKey(
++        "materials.Course",
++        on_delete=models.SET_NULL,
++        null=True,
++        blank=True,
++        related_name="payments",
++        verbose_name="оплаченный курс",
++    )
++    paid_lesson = models.ForeignKey(
++        "materials.Lesson",
++        on_delete=models.SET_NULL,
++        null=True,
++        blank=True,
++        related_name="payments",
++        verbose_name="оплаченный урок",
++    )
++    amount = models.DecimalField("сумма оплаты", max_digits=10, decimal_places=2)
++    payment_method = models.CharField(
++        "способ оплаты",
++        max_length=20,
++        choices=PAYMENT_METHOD_CHOICES,
++    )
++
++    class Meta:
++        verbose_name = "платеж"
++        verbose_name_plural = "платежи"
++        ordering = ["-payment_date"]
++
++    def __str__(self):
++        return f"{self.user} — {self.amount} ({self.get_payment_method_display()})"
+diff -ruN lms_orig/users/serializers.py lms_out/users/serializers.py
+--- lms_orig/users/serializers.py	1970-01-01 00:00:00.000000000 +0000
++++ lms_out/users/serializers.py	2026-12-29 23:50:08.902229979 +0000
+@@ -0,0 +1,9 @@
++from rest_framework import serializers
++
++from users.models import Payment
++
++
++class PaymentSerializer(serializers.ModelSerializer):
++    class Meta:
++        model = Payment
++        fields = "__all__"
+diff -ruN lms_orig/users/urls.py lms_out/users/urls.py
+--- lms_orig/users/urls.py	1970-01-01 00:00:00.000000000 +0000
++++ lms_out/users/urls.py	2026-12-29 23:50:08.902261403 +0000
+@@ -0,0 +1,9 @@
++from django.urls import path
++
++from users.views import PaymentListAPIView
++
++app_name = "users"
++
++urlpatterns = [
++    path("payments/", PaymentListAPIView.as_view(), name="payment-list"),
++]
+diff -ruN lms_orig/users/views.py lms_out/users/views.py
+--- lms_orig/users/views.py	1970-01-01 00:00:00.000000000 +0000
++++ lms_out/users/views.py	2026-12-29 23:50:08.902256021 +0000
+@@ -0,0 +1,18 @@
++from django_filters.rest_framework import DjangoFilterBackend
++from rest_framework import generics
++from rest_framework.filters import OrderingFilter
++
++from users.filters import PaymentFilter
++from users.models import Payment
++from users.serializers import PaymentSerializer
++
++
++class PaymentListAPIView(generics.ListAPIView):
++    """Список платежей с сортировкой по дате и фильтрами по курсу, уроку и способу оплаты."""
++
++    queryset = Payment.objects.all()
++    serializer_class = PaymentSerializer
++    filter_backends = [DjangoFilterBackend, OrderingFilter]
++    filterset_class = PaymentFilter
++    ordering_fields = ["payment_date"]
++    ordering = ["-payment_date"]
