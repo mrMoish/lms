@@ -1,0 +1,129 @@
+[
+  {
+    "model": "users.user",
+    "pk": 1,
+    "fields": {
+      "password": "!",
+      "last_login": null,
+      "is_superuser": false,
+      "email": "ivan@example.com",
+      "first_name": "Иван",
+      "last_name": "Петров",
+      "is_staff": false,
+      "is_active": true,
+      "date_joined": "2026-11-01T09:00:00Z",
+      "phone": "",
+      "city": "Москва",
+      "avatar": "",
+      "groups": [],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "users.user",
+    "pk": 2,
+    "fields": {
+      "password": "!",
+      "last_login": null,
+      "is_superuser": false,
+      "email": "maria@example.com",
+      "first_name": "Мария",
+      "last_name": "Смирнова",
+      "is_staff": false,
+      "is_active": true,
+      "date_joined": "2026-11-05T12:30:00Z",
+      "phone": "",
+      "city": "Казань",
+      "avatar": "",
+      "groups": [],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "materials.course",
+    "pk": 1,
+    "fields": {
+      "title": "Основы Django",
+      "preview": "",
+      "description": "Введение в Django и Django REST Framework."
+    }
+  },
+  {
+    "model": "materials.course",
+    "pk": 2,
+    "fields": {
+      "title": "Python для начинающих",
+      "preview": "",
+      "description": "Первые шаги в программировании на Python."
+    }
+  },
+  {
+    "model": "materials.lesson",
+    "pk": 1,
+    "fields": {
+      "course": 1,
+      "title": "Модели и миграции",
+      "description": "Как описывать таблицы через модели.",
+      "preview": "",
+      "video_url": "https://example.com/video/1"
+    }
+  },
+  {
+    "model": "materials.lesson",
+    "pk": 2,
+    "fields": {
+      "course": 1,
+      "title": "Сериализаторы",
+      "description": "Преобразование моделей в JSON.",
+      "preview": "",
+      "video_url": "https://example.com/video/2"
+    }
+  },
+  {
+    "model": "materials.lesson",
+    "pk": 3,
+    "fields": {
+      "course": 2,
+      "title": "Переменные и типы",
+      "description": "Базовые типы данных в Python.",
+      "preview": "",
+      "video_url": "https://example.com/video/3"
+    }
+  },
+  {
+    "model": "users.payment",
+    "pk": 1,
+    "fields": {
+      "user": 1,
+      "payment_date": "2026-12-01T10:00:00Z",
+      "paid_course": 1,
+      "paid_lesson": null,
+      "amount": "1500.00",
+      "payment_method": "transfer"
+    }
+  },
+  {
+    "model": "users.payment",
+    "pk": 2,
+    "fields": {
+      "user": 2,
+      "payment_date": "2026-12-15T14:30:00Z",
+      "paid_course": null,
+      "paid_lesson": 3,
+      "amount": "300.00",
+      "payment_method": "cash"
+    }
+  },
+  {
+    "model": "users.payment",
+    "pk": 3,
+    "fields": {
+      "user": 1,
+      "payment_date": "2026-12-20T08:15:00Z",
+      "paid_course": null,
+      "paid_lesson": 2,
+      "amount": "250.00",
+      "payment_method": "cash"
+    }
+  }
+]
