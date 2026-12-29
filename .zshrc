@@ -1,0 +1,4 @@
+clear
+
+export VIRTUAL_ENV_DISABLE_PROMPT=0
+PROMPT='${VIRTUAL_ENV:t} ❯ '
