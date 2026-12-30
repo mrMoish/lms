@@ -1,7 +1,11 @@
+from django.shortcuts import get_object_or_404
 from rest_framework import generics, viewsets
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from materials.models import Course, Lesson
+from materials.models import Course, Lesson, Subscription
+from materials.paginators import CoursesLessonsPagination
 from materials.serializers import CourseSerializer, LessonSerializer
 from users.permissions import IsModer, IsOwner, is_moderator
 
@@ -23,6 +27,7 @@ class CourseViewSet(viewsets.ModelViewSet):
     """
 
     serializer_class = CourseSerializer
+    pagination_class = CoursesLessonsPagination
 
     action_permissions = {
         "list": [IsAuthenticated],
@@ -48,6 +53,7 @@ class LessonListCreateAPIView(generics.ListCreateAPIView):
     """Список уроков (все авторизованные) и создание урока (не модератор)."""
 
     serializer_class = LessonSerializer
+    pagination_class = CoursesLessonsPagination
 
     def get_permissions(self):
         classes = [IsAuthenticated, ~IsModer] if self.request.method == "POST" else [IsAuthenticated]
@@ -74,3 +80,31 @@ class LessonRetrieveUpdateDestroyAPIView(generics.RetrieveUpdateDestroyAPIView):
 
     def get_queryset(self):
         return visible_to(Lesson.objects.all(), self.request.user)
+
+
+class SubscriptionAPIView(APIView):
+    """
+    Подписка на обновления курса.
+    Если подписки нет — создает ее, если есть — удаляет.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, *args, **kwargs):
+        course_id = request.data.get("course_id")
+        try:
+            course_id = int(course_id)
+        except (TypeError, ValueError):
+            return Response({"error": "Укажите course_id — номер курса."}, status=400)
+
+        course_item = get_object_or_404(Course, pk=course_id)
+        subs_item = Subscription.objects.filter(user=request.user, course=course_item)
+
+        if subs_item.exists():
+            subs_item.delete()
+            message = "подписка удалена"
+        else:
+            Subscription.objects.get_or_create(user=request.user, course=course_item)
+            message = "подписка добавлена"
+
+        return Response({"message": message})

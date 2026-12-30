@@ -1,0 +1,47 @@
+@@ -40,12 +70,31 @@
+ - `?payment_method=cash` или `transfer` — фильтр по способу оплаты.
+ - Фильтры можно комбинировать: `?paid_course=1&payment_method=transfer&ordering=-payment_date`.
+ 
+-Загрузка тестовых данных (пользователи, курсы, уроки и платежи):
++### Тестовые данные
+ 
+ ```bash
+-python manage.py loaddata payments
++python manage.py loaddata groups payments
+ ```
+ 
++Фикстура `payments` содержит пользователей, курсы, уроки и платежи. Пользователи из неё без пароля,
++чтобы войти, зарегистрируйте нового пользователя через `POST /api/users/`.
++
++## Тесты и покрытие
++
++```bash
++python manage.py test materials users
++```
++
++Отчёт о покрытии (файлы `coverage.txt` и `htmlcov/index.html` лежат в репозитории):
++
++```bash
++coverage run manage.py test materials users
++coverage report > coverage.txt
++coverage html -d htmlcov
++```
++
++Настройки покрытия — в `.coveragerc`.
++
+ ## Проверка в Postman
+ 
+ 1. Запустите сервер.
+@@ -61,4 +110,11 @@
+ - `materials`: модели `Course` и `Lesson`. Один курс содержит много уроков (`ForeignKey` в `Lesson`).
+   При удалении курса удаляются и его уроки.
+ - Курс сделан на `ModelViewSet`, урок на `ListCreateAPIView` и `RetrieveUpdateDestroyAPIView`.
+-- Доступ открыт всем (`AllowAny`): так требует задание на этом этапе.
++- Валидация ссылок: `materials/validators.py`. В описании урока и курса можно ссылаться только на youtube.com,
++  ссылка на видео (`video_url`) тоже должна вести на youtube.com. Сообщение об ошибке перечисляет запрещённые ссылки.
++- Подписка на курс: модель `Subscription` (уникальна для пары пользователь и курс). Эндпоинт
++  `POST /api/course-subscription/` с полем `course_id`: создаёт подписку, если её нет, и удаляет, если есть.
++  В ответе курса поле `is_subscribed` показывает, подписан ли текущий пользователь.
++- Пагинация: `materials/paginators.py`, по умолчанию 10 элементов на странице, параметр `page_size`, максимум 50.
++- Права: `users/permissions.py` — `IsModer`, `IsOwner`, `IsSelf`. Для ViewSet права задаются по action,
++  для Generic-представлений — по методу запроса (лямбда-проверки `~IsModer`, `IsModer | IsOwner`).

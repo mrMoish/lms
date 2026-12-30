@@ -1,0 +1,41 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0
+django: version: 5.2.20, settings: config.settings (from ini)
+rootdir: /Users/mrmoish/Downloads/lms
+configfile: pytest.ini
+plugins: cov-7.1.0, django-4.14.0
+collected 48 items
+
+materials/tests.py ...................................                   [ 72%]
+users/tests.py .............                                             [100%]
+
+================================ tests coverage ================================
+______________ coverage: platform darwin, python 3.12.16-final-0 _______________
+
+Name                       Stmts   Miss Branch BrPart  Cover   Missing
+----------------------------------------------------------------------
+config/__init__.py             0      0      0      0 100.0%
+config/settings.py            29      1      2      1  93.5%   63
+config/urls.py                 5      0      0      0 100.0%
+materials/__init__.py          0      0      0      0 100.0%
+materials/admin.py            15      0      0      0 100.0%
+materials/apps.py              4      0      0      0 100.0%
+materials/models.py           36      3      0      0  91.7%   24, 53, 81
+materials/paginators.py        5      0      0      0 100.0%
+materials/serializers.py      26      1      2      1  92.9%   33
+materials/urls.py              7      0      0      0 100.0%
+materials/validators.py       24      1      6      1  93.3%   15
+materials/views.py            59      0      6      0 100.0%
+users/__init__.py              0      0      0      0 100.0%
+users/admin.py                10      0      0      0 100.0%
+users/apps.py                  4      0      0      0 100.0%
+users/filters.py               6      0      0      0 100.0%
+users/managers.py             22      3      6      3  78.6%   11, 26, 28
+users/models.py               44      4      0      0  90.9%   37, 40, 43, 92
+users/permissions.py          54     10      0      0  81.5%   8, 17, 21, 30, 39, 47, 56, 60, 69, 78
+users/serializers.py          49      5      8      1  89.5%   23, 44-46, 52-53
+users/urls.py                  7      0      0      0 100.0%
+users/views.py                30      0      4      0 100.0%
+----------------------------------------------------------------------
+TOTAL                        436     28     34      7  92.6%
+============================= 48 passed in 16.60s ==============================
