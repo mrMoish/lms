@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 
@@ -5,6 +6,14 @@ class Course(models.Model):
     title = models.CharField("название", max_length=200)
     preview = models.ImageField("превью", upload_to="materials/courses/", blank=True)
     description = models.TextField("описание", blank=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="owned_courses",
+        verbose_name="владелец",
+    )
 
     class Meta:
         verbose_name = "курс"
@@ -26,6 +35,14 @@ class Lesson(models.Model):
     description = models.TextField("описание", blank=True)
     preview = models.ImageField("превью", upload_to="materials/lessons/", blank=True)
     video_url = models.URLField("ссылка на видео", blank=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="owned_lessons",
+        verbose_name="владелец",
+    )
 
     class Meta:
         verbose_name = "урок"

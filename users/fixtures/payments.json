@@ -45,7 +45,8 @@
     "fields": {
       "title": "Основы Django",
       "preview": "",
-      "description": "Введение в Django и Django REST Framework."
+      "description": "Введение в Django и Django REST Framework.",
+      "owner": 1
     }
   },
   {
@@ -54,7 +55,8 @@
     "fields": {
       "title": "Python для начинающих",
       "preview": "",
-      "description": "Первые шаги в программировании на Python."
+      "description": "Первые шаги в программировании на Python.",
+      "owner": 2
     }
   },
   {
@@ -65,7 +67,8 @@
       "title": "Модели и миграции",
       "description": "Как описывать таблицы через модели.",
       "preview": "",
-      "video_url": "https://example.com/video/1"
+      "video_url": "https://example.com/video/1",
+      "owner": 1
     }
   },
   {
@@ -76,7 +79,8 @@
       "title": "Сериализаторы",
       "description": "Преобразование моделей в JSON.",
       "preview": "",
-      "video_url": "https://example.com/video/2"
+      "video_url": "https://example.com/video/2",
+      "owner": 1
     }
   },
   {
@@ -87,7 +91,8 @@
       "title": "Переменные и типы",
       "description": "Базовые типы данных в Python.",
       "preview": "",
-      "video_url": "https://example.com/video/3"
+      "video_url": "https://example.com/video/3",
+      "owner": 2
     }
   },
   {
