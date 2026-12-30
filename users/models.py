@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.db import models
 from django.utils import timezone
@@ -40,3 +41,52 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def get_short_name(self):
         return self.first_name
+
+
+class Payment(models.Model):
+    """Платеж пользователя за курс или отдельный урок."""
+
+    CASH = "cash"
+    TRANSFER = "transfer"
+    PAYMENT_METHOD_CHOICES = [
+        (CASH, "Наличные"),
+        (TRANSFER, "Перевод на счет"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="payments",
+        verbose_name="пользователь",
+    )
+    payment_date = models.DateTimeField("дата оплаты", default=timezone.now)
+    paid_course = models.ForeignKey(
+        "materials.Course",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="payments",
+        verbose_name="оплаченный курс",
+    )
+    paid_lesson = models.ForeignKey(
+        "materials.Lesson",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="payments",
+        verbose_name="оплаченный урок",
+    )
+    amount = models.DecimalField("сумма оплаты", max_digits=10, decimal_places=2)
+    payment_method = models.CharField(
+        "способ оплаты",
+        max_length=20,
+        choices=PAYMENT_METHOD_CHOICES,
+    )
+
+    class Meta:
+        verbose_name = "платеж"
+        verbose_name_plural = "платежи"
+        ordering = ["-payment_date"]
+
+    def __str__(self):
+        return f"{self.user} — {self.amount} ({self.get_payment_method_display()})"
