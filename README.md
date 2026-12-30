@@ -20,19 +20,49 @@ python manage.py runserver
 
 ## Эндпоинты
 
-| Методы | URL | Что делает |
-|---|---|---|
-| GET, POST | `/api/courses/` | список курсов, создание |
-| GET, PUT, PATCH, DELETE | `/api/courses/{id}/` | один курс |
-| GET, POST | `/api/lessons/` | список уроков, создание |
-| GET, PUT, PATCH, DELETE | `/api/lessons/{id}/` | один урок |
-| GET | `/api/payments/` | список платежей, сортировка и фильтры |
+| Методы | URL | Доступ | Что делает |
+|---|---|---|---|
+| POST | `/api/users/` | все | регистрация пользователя |
+| GET | `/api/users/` | администратор | список пользователей |
+| GET, PUT, PATCH, DELETE | `/api/users/{id}/` | сам пользователь или администратор | один пользователь |
+| POST | `/api/token/` | все | получение пары `access` и `refresh` по email и паролю |
+| POST | `/api/token/refresh/` | все | обновление `access` по `refresh` |
+| GET | `/api/courses/` | авторизованные | курсы (обычный пользователь видит только свои, модератор — все) |
+| POST | `/api/courses/` | авторизованные, кроме модераторов | создание курса, владелец проставляется автоматически |
+| GET, PUT, PATCH | `/api/courses/{id}/` | модератор или владелец | просмотр и редактирование |
+| DELETE | `/api/courses/{id}/` | владелец, кроме модераторов | удаление |
+| GET | `/api/lessons/` | авторизованные | уроки (с той же видимостью, что у курсов) |
+| POST | `/api/lessons/` | авторизованные, кроме модераторов | создание урока |
+| GET, PUT, PATCH | `/api/lessons/{id}/` | модератор или владелец | просмотр и редактирование |
+| DELETE | `/api/lessons/{id}/` | владелец, кроме модераторов | удаление |
+| GET | `/api/payments/` | авторизованные | список платежей, сортировка и фильтры |
 
 Слэш в конце URL обязателен. Админка: `/admin/`.
 
 Курс в ответе содержит `lessons_count` (количество уроков) и `lessons` (уроки курса).
 
-### Платежи: `/api/payments/`
+### Авторизация
+
+Все эндпоинты закрыты по умолчанию (`IsAuthenticated`), кроме регистрации и получения токенов.
+Заголовок запроса: `Authorization: Bearer <access>`. Access-токен живёт 60 минут, refresh — 7 дней.
+
+```bash
+curl -X POST http://localhost:8000/api/token/ -H "Content-Type: application/json" \
+     -d '{"email": "anna@test.ru", "password": "Str0ng-pass!23"}'
+```
+
+### Модераторы
+
+Модераторы — пользователи из группы `moderators`. Группа создаётся фикстурой:
+
+```bash
+python manage.py loaddata groups
+```
+
+Назначить модератора можно в админке (`/admin/`, пользователь → группы → `moderators`).
+Модератор видит и редактирует любые курсы и уроки, но не может создавать и удалять их.
+
+### Фильтры платежей: `/api/payments/`
 
 - `?ordering=payment_date` — по возрастанию даты, `?ordering=-payment_date` — по убыванию (по умолчанию от новых к старым).
 - `?paid_course=<id>` — фильтр по курсу.
@@ -40,11 +70,14 @@ python manage.py runserver
 - `?payment_method=cash` или `transfer` — фильтр по способу оплаты.
 - Фильтры можно комбинировать: `?paid_course=1&payment_method=transfer&ordering=-payment_date`.
 
-Загрузка тестовых данных (пользователи, курсы, уроки и платежи):
+### Тестовые данные
 
 ```bash
-python manage.py loaddata payments
+python manage.py loaddata groups payments
 ```
+
+Фикстура `payments` содержит пользователей, курсы, уроки и платежи. Пользователи из неё без пароля,
+чтобы войти, зарегистрируйте нового пользователя через `POST /api/users/`.
 
 ## Проверка в Postman
 
@@ -61,4 +94,5 @@ python manage.py loaddata payments
 - `materials`: модели `Course` и `Lesson`. Один курс содержит много уроков (`ForeignKey` в `Lesson`).
   При удалении курса удаляются и его уроки.
 - Курс сделан на `ModelViewSet`, урок на `ListCreateAPIView` и `RetrieveUpdateDestroyAPIView`.
-- Доступ открыт всем (`AllowAny`): так требует задание на этом этапе.
+- Права: `users/permissions.py` — `IsModer`, `IsOwner`, `IsSelf`. Для ViewSet права задаются по action,
+  для Generic-представлений — по методу запроса (лямбда-проверки `~IsModer`, `IsModer | IsOwner`).
